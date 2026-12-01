@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;400;500;600&family=Oswald:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="menu-page">
 
@@ -48,6 +48,13 @@
 </div>
 
 <main class="m-list" id="list"></main>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Фото блюда" aria-hidden="true">
+  <span class="lb-c"></span>
+  <button class="lb-x" type="button" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  <button class="lb-p" type="button" aria-label="Предыдущее фото"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  <button class="lb-n" type="button" aria-label="Следующее фото"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+  <figure><img alt=""><figcaption></figcaption></figure>
+</div>
 <p class="m-empty" id="empty" hidden>Ничего не нашлось. Попробуйте другое слово.</p>
 
 <footer class="wrap foot m-foot">
@@ -71,7 +78,7 @@
   </defs>
 </svg>
 
-<script src="menu-data.js"></script>
+<script src="menu-data.js?v=2"></script>
 <script>
 (() => {
   const M = window.GALATA_MENU;
@@ -90,10 +97,13 @@
       <h2>${esc(c.cat)}<span>${String(c.items.length).padStart(2, '0')}</span></h2>
       <div class="m-grid">
         ${c.items.map(it => `
-          <article class="m-item" data-q="${esc((it.n + ' ' + it.d).toLowerCase())}">
-            <h3>${esc(it.n)}</h3>
-            ${it.d ? `<p class="ds">${esc(it.d)}</p>` : ''}
+          <article class="m-item${it.i ? ' ph' : ''}" data-q="${esc((it.n + ' ' + it.d).toLowerCase())}">
+            <div class="tx">
+              <h3>${esc(it.n)}</h3>
+              ${it.d ? `<p class="ds">${esc(it.d)}</p>` : ''}
+            </div>
             ${price(it)}
+            ${it.i ? `<button class="m-th" type="button" data-i="${it.i}" aria-label="Фото: ${esc(it.n)}"><img src="img/menu/s/${it.i}.webp?v=o" alt="" loading="lazy" decoding="async" width="240" height="180"></button>` : ''}
           </article>`).join('')}
       </div>
     </section>`).join('');
@@ -120,6 +130,47 @@
       s.hidden = !n; any ||= !!n;
     });
     empty.hidden = any;
+  });
+
+  // увеличение фото: нажать на миниатюру → крупно; стрелки/свайп — соседние фото
+  const lb = document.getElementById('lb'), lbImg = lb.querySelector('img'),
+        lbCap = lb.querySelector('figcaption'), lbC = lb.querySelector('.lb-c');
+  const byId = {}; M.forEach(c => c.items.forEach(it => { if (it.i) byId[it.i] = it; }));
+  let shown = [], k = 0, opener = null;
+  const show = n => {
+    k = (n + shown.length) % shown.length;
+    const it = byId[shown[k].dataset.i];
+    lbImg.src = `img/menu/l/${it.i}.webp?v=o`; lbImg.alt = it.n;
+    lbCap.innerHTML = `<h3>${esc(it.n)}</h3>${price(it)}`;
+    lbC.textContent = `${k + 1} / ${shown.length}`;
+  };
+  const open = btn => {
+    shown = [...document.querySelectorAll('.m-item:not([hidden]) .m-th')].filter(b => !b.closest('[hidden]'));
+    opener = btn; show(shown.indexOf(btn));
+    lb.classList.add('open'); lb.setAttribute('aria-hidden', 'false'); document.body.classList.add('lb-on');
+    lb.querySelector('.lb-x').focus();
+  };
+  const close = () => {
+    lb.classList.remove('open'); lb.setAttribute('aria-hidden', 'true'); document.body.classList.remove('lb-on');
+    opener && opener.focus({ preventScroll: true });
+  };
+  list.addEventListener('click', e => { const b = e.target.closest('.m-th'); if (b) open(b); });
+  lb.addEventListener('click', e => {
+    if (e.target.closest('.lb-x') || e.target === lb) close();
+    else if (e.target.closest('.lb-p')) show(k - 1);
+    else if (e.target.closest('.lb-n')) show(k + 1);
+  });
+  addEventListener('keydown', e => {
+    if (!lb.classList.contains('open')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowLeft') show(k - 1);
+    if (e.key === 'ArrowRight') show(k + 1);
+  });
+  let sx = null;
+  lbImg.addEventListener('pointerdown', e => { sx = e.clientX; });
+  lbImg.addEventListener('pointerup', e => {
+    if (sx === null) return; const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > 40) show(k + (dx < 0 ? 1 : -1));
   });
 })();
 </script>
